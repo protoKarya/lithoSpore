@@ -445,6 +445,53 @@ mod tests {
             .iter()
             .find(|p| p.name == "hotSpring-CompChem-GuideStone");
         assert!(hotspring.is_some(), "hotSpring entry must be present");
-        assert_eq!(hotspring.expect("checked above").status, "COMPLETE");
+        assert_eq!(hotspring.expect("checked above").status, "PARTIAL");
+    }
+
+    fn envelope_with(statuses: &[&str]) -> PseudoSporeEnvelope {
+        let mut envelope = make_envelope(&make_scope("status-rule", "1.0.0"));
+        envelope.validation = Some(pseudospore_core::validation::ValidationDoc {
+            artifact: "status-rule".into(),
+            version: "1.0.0".into(),
+            date: "2026-12-14".into(),
+            modules: statuses
+                .iter()
+                .enumerate()
+                .map(|(i, status)| pseudospore_core::validation::ValidationModule {
+                    name: format!("m{i}"),
+                    status: (*status).to_string(),
+                    checks_total: None,
+                    checks_passed: None,
+                    checks: Vec::new(),
+                    errata: Vec::new(),
+                })
+                .collect(),
+            summary: None,
+        });
+        envelope
+    }
+
+    #[test]
+    fn registry_status_is_partial_when_some_modules_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("registry.toml");
+        let scope = make_scope("status-rule", "1.0.0");
+        upsert_registry(&path, &scope, &envelope_with(&["pass", "pending"])).unwrap();
+        let reg: Registry = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(reg.pseudospore[0].status, "PARTIAL");
+        assert_eq!(reg.pseudospore[0].modules_pass, 1);
+        assert_eq!(reg.pseudospore[0].modules_total, 2);
+    }
+
+    #[test]
+    fn registry_status_is_complete_when_every_module_passes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("registry.toml");
+        let scope = make_scope("status-rule", "1.0.0");
+        upsert_registry(&path, &scope, &envelope_with(&["PASS", "pass"])).unwrap();
+        let reg: Registry = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(reg.pseudospore[0].status, "COMPLETE");
+        assert_eq!(reg.pseudospore[0].modules_pass, 2);
+        assert_eq!(reg.pseudospore[0].modules_total, 2);
     }
 }

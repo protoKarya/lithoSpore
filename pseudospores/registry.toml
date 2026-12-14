@@ -16,7 +16,7 @@ version = "1.6.1"
 origin = "ecoPrimals/springs/hotSpring"
 date = ""
 spring = "hotSpring"
-status = "COMPLETE"
+status = "PARTIAL"
 modules_pass = 7
 modules_total = 8
 
